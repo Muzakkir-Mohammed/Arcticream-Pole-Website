@@ -13,7 +13,7 @@
 const prices={Bronze:999.99,Silver:1999.99,Gold:2999.99};function openBooking(p){document.getElementById('pkg').value=p;updateTotal();document.getElementById('booking').classList.add('show')}function closeBooking(){document.getElementById('booking').classList.remove('show')}function updateTotal(){let p=document.getElementById('pkg').value,n=Math.max(1,Number(document.getElementById('travellers').value)||1);document.getElementById('total').textContent='Estimated total: NZ$'+(prices[p]*n).toLocaleString('en-NZ',{minimumFractionDigits:2,maximumFractionDigits:2})}document.getElementById('pkg').addEventListener('change',updateTotal);document.getElementById('travellers').addEventListener('input',updateTotal);document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();const usesVoucher=document.getElementById('use-voucher').checked&&polarVoucherAvailable;closeBooking();if(usesVoucher){polarVoucherAvailable=false;polarVoucherStatus='redeemed';localStorage.setItem(polarVoucherStorageKey,polarVoucherStatus);updateVoucherOption();toast('Enquiry simulated! Your free Polar Cream feeding voucher was applied. No real booking was made.')}else toast('Enquiry simulated! No real booking was made.');});function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3200)}function toggleDetails(b){let p=b.nextElementSibling;p.classList.toggle('hidden');p.style.display=p.classList.contains('hidden')?'none':'block';b.textContent=p.classList.contains('hidden')?'Show more details ▾':'Show less details ▴'}document.querySelectorAll('.hidden').forEach(x=>x.style.display='none');function showSpot(s){let d={museum:'Arcticream History & Science Museum — explore exhibits, the Great Polar Cream War and Polar Cream science. Premium access and the power demonstration vary by package.',village:'The Polar Cream Villages — explore strawberry and blueberry villages, meet Polar Creams and learn about their history. Feeding is included in Silver and Gold.',whale:'Arcticream Whale Watching — set sail in the ocean to try to spot an Arcticream Whale. The See or Free policy applies.'};document.getElementById('mapnote').textContent=d[s]}document.getElementById('booking').addEventListener('click',e=>{if(e.target.id==='booking')closeBooking()});
 const polarCanvas=document.getElementById('polar-canvas'),polarCtx=polarCanvas.getContext('2d'),polarStart=document.getElementById('polar-start'),polarMessage=document.getElementById('polar-message'),polarProgress=document.getElementById('polar-progress'),polarHealth=document.getElementById('polar-health'),polarCard=polarCanvas.parentElement,polarKeys=new Set(),polarButtons=document.querySelectorAll('[data-game-key]');
 const polarViewWidth=polarCanvas.width,polarViewHeight=polarCanvas.height,polarWidth=4200,polarHeight=1800;
-const polarBerryStorageKey='arcticream-strawberries',polarVoucherStorageKey='arcticream-feeding-voucher';let polarCollected=Math.max(0,parseInt(localStorage.getItem(polarBerryStorageKey)||'0',10)||0),polarVoucherStatus=localStorage.getItem(polarVoucherStorageKey),polarVoucherAvailable=polarVoucherStatus==='available',polarVoucherEarned=polarVoucherAvailable||polarVoucherStatus==='redeemed';let polarActive=false,polarFrame=0,polarLastFrame=0,polarPlayer={x:240,y:900,hp:100,faceX:1,faceY:0,lastBite:-1000,lastSprinkle:-1000,lastFrost:-1000,invulnerableUntil:0},polarBerries=[],polarWhales=[],polarWolves=[],polarProjectiles=[],polarEffects=[],polarSprinkleIndex=0;
+const polarBerryStorageKey='arcticream-strawberries',polarVoucherStorageKey='arcticream-feeding-voucher';let polarCollected=0,polarVoucherStatus=null,polarVoucherAvailable=false,polarVoucherEarned=false;let polarActive=false,polarFrame=0,polarLastFrame=0,polarPlayer={x:240,y:900,hp:100,faceX:1,faceY:0,lastBite:-1000,lastSprinkle:-1000,lastFrost:-1000,invulnerableUntil:0},polarBerries=[],polarWhales=[],polarWolves=[],polarProjectiles=[],polarEffects=[],polarSprinkleIndex=0;
 function shoreAt(y){return 1970+45*Math.sin(y*.006)+22*Math.sin(y*.015)}
 function makeBerries(){return [[380,140],[890,230],[1460,310],[620,430],[1250,560],[330,700],[1030,820],[1600,900],[520,1080],[1350,1190],[830,1470],[1580,1530],[1770,450],[1720,1280]].map(([x,y])=>({x,y,taken:false,respawnAt:0}))}
 function makeWhales(){return [{kind:'whale',x:2240,y:300,hp:90,lastBite:0,frozenUntil:0,alive:true},{kind:'whale',x:2520,y:770,hp:90,lastBite:0,frozenUntil:0,alive:true},{kind:'whale',x:2200,y:1260,hp:90,lastBite:0,frozenUntil:0,alive:true},{kind:'whale',x:2780,y:1510,hp:90,lastBite:0,frozenUntil:0,alive:true}]}
@@ -37,12 +37,12 @@ polarButtons.forEach(button=>{const key=button.dataset.gameKey;let pointerUsed=f
 polarStart.addEventListener('click',polarStartGame);
 function polarLoop(now){if(!polarActive)return;const dt=Math.min(.05,polarLastFrame?Math.max(0,(now-polarLastFrame)/1000):0);polarLastFrame=now;updatePolarGame(now,dt);drawPolarGame(now,!polarActive);if(polarActive)polarFrame=requestAnimationFrame(polarLoop)}
 function spawnBerry(){let point;for(let i=0;i<30;i++){const y=90+Math.random()*(polarHeight-180),x=90+Math.random()*Math.max(1,shoreAt(y)-240);if(Math.hypot(x-polarPlayer.x,y-polarPlayer.y)>260&&polarBerries.every(b=>b.taken||Math.hypot(x-b.x,y-b.y)>130)){point={x,y};break}}return point||{x:320+Math.random()*1000,y:120+Math.random()*(polarHeight-240)}}
-function polarCollectBerry(berry,now){berry.taken=true;berry.respawnAt=now+14000+Math.random()*10000;polarCollected++;localStorage.setItem(polarBerryStorageKey,String(polarCollected));polarPlayer.hp=Math.min(polarPlayer.maxHp||100,polarPlayer.hp+12);polarHud();if(polarCollected>=100&&!polarVoucherEarned){polarVoucherEarned=true;polarVoucherAvailable=true;polarVoucherStatus='available';localStorage.setItem(polarVoucherStorageKey,polarVoucherStatus);updateVoucherOption();polarSay('You collected 100 strawberries and earned a free Polar Cream feeding voucher!');toast('100 strawberries! You earned a free Polar Cream feeding voucher.')}else polarSay('A rare strawberry! Health restored. Keep exploring for another.')}
+function polarCollectBerry(berry,now){berry.taken=true;berry.respawnAt=now+14000+Math.random()*10000;polarCollected++;polarPlayer.hp=Math.min(polarPlayer.maxHp||100,polarPlayer.hp+12);polarHud();if(polarCollected>=100&&!polarVoucherEarned){polarVoucherEarned=true;polarVoucherAvailable=true;polarVoucherStatus='available';updateVoucherOption();polarSay('You collected 100 strawberries and earned a free Polar Cream feeding voucher!');toast('100 strawberries! You earned a free Polar Cream feeding voucher.')}else polarSay('A rare strawberry! Health restored. Keep exploring for another.')}
 function polarTakeDamage(amount,now,message){if(now<polarPlayer.invulnerableUntil)return;polarPlayer.hp-=amount;polarPlayer.invulnerableUntil=now+850;polarHud();polarSay(message);if(polarPlayer.hp<=0)polarEndGame()}
 function updatePolarGame(now,dt){let dx=(polarKeys.has('d')||polarKeys.has('arrowright')?1:0)-(polarKeys.has('a')||polarKeys.has('arrowleft')?1:0),dy=(polarKeys.has('s')||polarKeys.has('arrowdown')?1:0)-(polarKeys.has('w')||polarKeys.has('arrowup')?1:0);if(dx||dy){const length=Math.hypot(dx,dy);dx/=length;dy/=length;polarPlayer.faceX=dx;polarPlayer.faceY=dy;const speed=polarPlayer.blueberryFlavored?178:polarPlayer.x>shoreAt(polarPlayer.y)?108:178;polarPlayer.x=Math.max(24,Math.min(polarWidth-24,polarPlayer.x+dx*speed*dt));polarPlayer.y=Math.max(24,Math.min(polarHeight-24,polarPlayer.y+dy*speed*dt))}
 if(polarKeys.has('space'))polarTryBite(now);if(polarKeys.has('j'))polarShoot(now);if(polarKeys.has('k'))polarFrost(now);
 for(const berry of polarBerries){if(berry.taken){if(now>=berry.respawnAt){const point=spawnBerry();berry.x=point.x;berry.y=point.y;berry.taken=false}continue}if(Math.hypot(berry.x-polarPlayer.x,berry.y-polarPlayer.y)<30)polarCollectBerry(berry,now)}
-for(const enemy of polarEnemies()){if(!enemy.alive)continue;let dx=polarPlayer.x-enemy.x,dy=polarPlayer.y-enemy.y,d=Math.hypot(dx,dy);if(enemy.kind==='wolf'){if(d<500&&d>1){enemy.x+=dx/d*86*dt;enemy.y+=dy/d*86*dt}else{enemy.x=enemy.homeX+Math.sin(now/1300+enemy.phase)*38;enemy.y=enemy.homeY+Math.cos(now/1600+enemy.phase)*28}enemy.x=Math.max(32,Math.min(shoreAt(enemy.y)-48,enemy.x))}else if(enemy.kind!=='boss'&&d<560&&d>1){const speed=enemy.frozenUntil>now?18:58;enemy.x+=dx/d*speed*dt;enemy.y+=dy/d*speed*dt;enemy.x=Math.max(shoreAt(enemy.y)+32,Math.min(polarWidth-34,enemy.x))}enemy.y=Math.max(45,Math.min(polarHeight-35,enemy.y));d=Math.hypot(polarPlayer.x-enemy.x,polarPlayer.y-enemy.y);if(d<52&&now-enemy.lastBite>1150){enemy.lastBite=now;polarTakeDamage(enemy.kind==='wolf'?14:18,now,enemy.kind==='wolf'?'An Arcticream Wolf pounced! Find a strawberry to recover.':'A whale bumped you! Swim clear or fight back.');if(!polarActive)return}}
+for(const enemy of polarEnemies()){if(!enemy.alive)continue;let dx=polarPlayer.x-enemy.x,dy=polarPlayer.y-enemy.y,d=Math.hypot(dx,dy);if(enemy.kind==='wolf'){if(d<500&&d>1){enemy.x+=dx/d*86*dt;enemy.y+=dy/d*86*dt}else{enemy.x=enemy.homeX+Math.sin(now/1300+enemy.phase)*38;enemy.y=enemy.homeY+Math.cos(now/1600+enemy.phase)*28}enemy.x=Math.max(32,Math.min(shoreAt(enemy.y)-48,enemy.x))}else if(enemy.kind!=='boss'&&d<560&&d>1){const speed=enemy.frozenUntil>now?(enemy.kind==='elite'?30:18):(enemy.kind==='elite'?125:58);enemy.x+=dx/d*speed*dt;enemy.y+=dy/d*speed*dt;enemy.x=Math.max(shoreAt(enemy.y)+32,Math.min(polarWidth-34,enemy.x))}enemy.y=Math.max(45,Math.min(polarHeight-35,enemy.y));d=Math.hypot(polarPlayer.x-enemy.x,polarPlayer.y-enemy.y);if(d<52&&now-enemy.lastBite>1150){enemy.lastBite=now;polarTakeDamage(enemy.kind==='wolf'?14:18,now,enemy.kind==='wolf'?'An Arcticream Wolf pounced! Find a strawberry to recover.':'A whale bumped you! Swim clear or fight back.');if(!polarActive)return}}
 for(const shot of polarProjectiles){shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;for(const enemy of polarEnemies()){if(enemy.alive&&!(enemy.kind==='boss'&&polarPlayer.x<=shoreAt(polarPlayer.y))&&Math.hypot(enemy.x-shot.x,enemy.y-shot.y)<34){polarExplode(shot,now);shot.until=0;break}}}polarProjectiles=polarProjectiles.filter(shot=>shot.until>now&&shot.x>-10&&shot.x<polarWidth+10&&shot.y>-10&&shot.y<polarHeight+10);polarEffects=polarEffects.filter(effect=>effect.until>now)}
 function drawPolarFrostBreath(x,y,faceX,faceY,now){const c=polarCtx;c.save();c.translate(x+faceX*18,y+faceY*18);c.rotate(Math.atan2(faceY,faceX));const opacity=c.globalAlpha;const plume=c.createLinearGradient(0,0,180,0);plume.addColorStop(0,'rgba(176,238,255,.08)');plume.addColorStop(.18,'rgba(112,211,242,.5)');plume.addColorStop(.58,'rgba(164,235,250,.36)');plume.addColorStop(.88,'rgba(138,218,246,.2)');plume.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=plume;c.beginPath();c.moveTo(0,-5);c.bezierCurveTo(48,-18,108,-37,174,-5);c.quadraticCurveTo(190,0,174,5);c.bezierCurveTo(108,37,48,18,0,5);c.closePath();c.fill();c.globalAlpha=opacity*.75;c.strokeStyle='rgba(104,205,240,.62)';c.lineWidth=1.2;c.beginPath();c.moveTo(12,0);c.bezierCurveTo(66,-7,106,13,165,Math.sin(now/100)*3);c.stroke();for(let i=0;i<5;i++){const t=i/5,px=28+t*126,spread=5+t*19,py=Math.sin(now/105+i*2.15)*spread*.55;c.globalAlpha=opacity*(.7-t*.05);c.fillStyle='rgba(183,235,250,.72)';c.beginPath();c.ellipse(px,py,10+t*10,4+t*4,Math.sin(now/140+i)*.14,0,Math.PI*2);c.fill()}c.globalAlpha=opacity;c.lineCap='round';for(let i=0;i<3;i++){const sway=Math.sin(now/125+i*2.2)*8;c.strokeStyle=i===1?'rgba(255,255,255,.68)':'rgba(191,244,255,.56)';c.lineWidth=i===1?2:1.4;c.beginPath();c.moveTo(17,-2+i*2);c.bezierCurveTo(55,-12+i*10+sway,92,12-i*9-sway,155,Math.sin(now/110+i)*12);c.stroke()}for(let i=0;i<6;i++){const fx=38+i*24,fy=Math.sin(now/88+i*1.8)*(5+i*2),r=1.3+(i%3)*.65;c.fillStyle='rgba(255,255,255,.88)';c.beginPath();c.arc(fx,fy,r,0,Math.PI*2);c.fill();if(i%2===0){c.strokeStyle='rgba(255,255,255,.68)';c.lineWidth=1;c.beginPath();c.moveTo(fx-r*2,fy);c.lineTo(fx+r*2,fy);c.moveTo(fx,fy-r*2);c.lineTo(fx,fy+r*2);c.stroke()}}c.restore()}function drawPolarGame(now,ended){const c=polarCtx,w=polarViewWidth,h=polarViewHeight,cameraX=Math.max(0,Math.min(polarWidth-w,polarPlayer.x-w/2)),cameraY=Math.max(0,Math.min(polarHeight-h,polarPlayer.y-h/2)),top=Math.max(0,cameraY-20),bottom=Math.min(polarHeight,cameraY+h+20);c.clearRect(0,0,w,h);c.save();c.translate(-cameraX,-cameraY);c.fillStyle='#f1f9ff';c.fillRect(0,0,polarWidth,polarHeight);let sea=c.createLinearGradient(shoreAt(cameraY),cameraY,polarWidth,cameraY+h);sea.addColorStop(0,'#78c9e8');sea.addColorStop(1,'#247dad');c.fillStyle=sea;c.beginPath();c.moveTo(shoreAt(top),top);for(let y=top;y<=bottom;y+=12)c.lineTo(shoreAt(y),y);c.lineTo(polarWidth,bottom);c.lineTo(polarWidth,top);c.closePath();c.fill();
 c.fillStyle='#d9effb';for(let x=Math.floor(cameraX/300)*300;x<cameraX+w+300;x+=300){for(let y=Math.floor(cameraY/240)*240;y<cameraY+h+240;y+=240){if(x<shoreAt(y)-95){c.beginPath();c.ellipse(x+75,y+65,62,20,Math.sin(x+y)*.12,0,Math.PI*2);c.fill();c.fillStyle='#fff';c.beginPath();c.ellipse(x+55,y+58,25,8,-.2,0,Math.PI*2);c.fill();c.fillStyle='#d9effb'}}}
@@ -61,6 +61,7 @@ const originalUpdate=updatePolarGame;
 const originalDraw=drawPolarGame;
 const originalHit=polarHitEnemy;
 const originalWhaleDraw=drawArcticreamWhale;
+const originalEnd=polarEndGame;
 let boss=null,bossWave=null,bossStunnedUntil=0,nextWhaleSpawn=0,nextWolfSpawn=0,nextHelperSpawn=0,bossLootReleased=false,bossBlueberry=null,blueberryLeftArea=false;
 const movementKeys=['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'];
 const bossStatus=document.createElement('span');
@@ -70,7 +71,7 @@ document.querySelector('.adventure-stats').appendChild(bossStatus);
 document.querySelector('.game-help').textContent='WASD or arrows to explore · Space to bite · Hold J to shoot exploding sprinkles · K for frost breath. Strawberries slowly regrow. Wolves and whales keep returning; collecting strawberries attracts more wolves. Explore far into the expanded ocean to face the giant whale boss, dodge its stunning tail waves, and defeat its powerful whale helpers!';
 document.querySelector('#scoop-game .sectionhead p').textContent='Explore a wider snowy coast and ocean, collect strawberries, and survive the returning Arcticream wildlife. The deepest waters hide a giant whale boss!';
 polarCanvas.setAttribute('aria-label','Polar Cream adventure game. Explore an expanded ocean, collect strawberries, and fight returning wolves, whales, and a giant whale boss.');
-document.querySelector('.game-help').textContent+=' Defeat the boss for 25 strawberries and a blueberry that doubles your health and removes the ocean speed penalty. Stay in the deep ocean: the boss cannot be lured onto shore and its open-mouth suction pulls nearby players toward it.';
+document.querySelector('.game-help').textContent+=' Defeat the boss for 25 strawberries and a blueberry that doubles your health and removes the ocean speed penalty. Stay in the deep ocean: its tail wave damages and stuns, its mouth suction pulls you in and deals damage each second, and its summoned whales are faster.';
 
 function eatBossBlueberry(){
  if(!bossBlueberry||bossBlueberry.eaten)return;
@@ -149,6 +150,7 @@ function updateBoss(now,dt){
   if(boss.suctionWarnAt&&now>=boss.suctionWarnAt){
    boss.suctionWarnAt=0;
    boss.suctionUntil=now+2600;
+   boss.nextSuctionDamageAt=now+1000;
    boss.nextSuctionAt=now+11500;
    polarSay('The giant whale is sucking you toward its open mouth!');
   }
@@ -158,6 +160,11 @@ function updateBoss(now,dt){
     const pull=Math.min(d-70,235*dt);
     polarPlayer.x=Math.max(24,Math.min(polarWidth-24,polarPlayer.x+dx/d*pull));
     polarPlayer.y=Math.max(24,Math.min(polarHeight-24,polarPlayer.y+dy/d*pull));
+   }
+   if(now>=boss.nextSuctionDamageAt){
+    boss.nextSuctionDamageAt=now+1000;
+    polarTakeDamage(12,now,'The whale’s suction is crushing you! Escape its pull!');
+    if(!polarActive||!boss)return;
    }
   }
   if(boss.suctionUntil&&now>=boss.suctionUntil)boss.suctionUntil=0;
@@ -176,7 +183,8 @@ function updateBoss(now,dt){
    if(!bossWave.hit&&Math.hypot(polarPlayer.x-bossWave.x,polarPlayer.y-bossWave.y)<waveRadius+35){
     bossWave.hit=true;
     bossStunnedUntil=now+1750;
-    polarSay('A giant tail wave stunned you! You can still fight back.');
+     polarTakeDamage(24,now,'The giant tail wave hit you and left you stunned!');
+     if(!polarActive||!boss)return;
    }
    if(progress>=1)bossWave=null;
   }
@@ -185,12 +193,37 @@ function updateBoss(now,dt){
 }
 function initializeBoss(){
  const point={x:3650,y:900};
- boss={kind:'boss',x:point.x,y:point.y,hp:1600,maxHp:1600,lastBite:0,frozenUntil:0,alive:true,nextTailAt:performance.now()+4500,tailWarnAt:0,nextSuctionAt:performance.now()+6500,suctionWarnAt:0,suctionUntil:0};
+ boss={kind:'boss',x:point.x,y:point.y,hp:1600,maxHp:1600,lastBite:0,frozenUntil:0,alive:true,nextTailAt:performance.now()+4500,tailWarnAt:0,nextSuctionAt:performance.now()+6500,suctionWarnAt:0,suctionUntil:0,nextSuctionDamageAt:0};
  bossWave=null;bossStunnedUntil=0;nextWhaleSpawn=0;nextWolfSpawn=0;nextHelperSpawn=performance.now()+9000;bossLootReleased=false;bossBlueberry=null;blueberryLeftArea=false;
  polarSay('Wolves and whales keep returning. Collect strawberries to attract more wolves, then venture deep into the ocean for the giant whale boss!');
 }
-polarStartGame=function(){originalStart();initializeBoss();};
-polarStart.addEventListener('click',initializeBoss);
+function resetRun(){
+ if(polarFrame)cancelAnimationFrame(polarFrame);
+ polarActive=false;polarFrame=0;polarLastFrame=0;polarKeys.clear();
+ polarCollected=0;polarVoucherStatus=null;polarVoucherAvailable=false;polarVoucherEarned=false;
+ localStorage.removeItem(polarBerryStorageKey);localStorage.removeItem(polarVoucherStorageKey);
+ polarPlayer={x:240,y:900,hp:100,faceX:1,faceY:0,lastBite:-1000,lastSprinkle:-1000,lastFrost:-1000,invulnerableUntil:0};
+ polarBerries=makeBerries();polarWhales=makeWhales();polarWolves=makeWolves();
+ polarProjectiles=[];polarEffects=[];polarSprinkleIndex=0;
+ boss=null;bossWave=null;bossStunnedUntil=0;nextWhaleSpawn=0;nextWolfSpawn=0;nextHelperSpawn=0;bossLootReleased=false;bossBlueberry=null;blueberryLeftArea=false;
+ polarHud();updateVoucherOption();bossStatus.textContent='Giant whale: lurking';
+ polarStart.textContent='Start adventure';
+}
+polarStartGame=function(){resetRun();originalStart();initializeBoss();};
+polarEndGame=function(){
+ if(!polarActive)return;
+ originalEnd();
+ resetRun();
+ polarStart.textContent='Restart adventure';
+ polarSay('The wildlife got you! Your strawberries and progress have reset. Restart to try again.');
+ drawPolarGame(performance.now(),true);
+};
+polarStart.removeEventListener('click',originalStart);
+polarStart.removeEventListener('click',initializeBoss);
+polarStart.addEventListener('click',()=>{polarStartGame()});
+window.addEventListener('pagehide',resetRun);
+resetRun();
+drawPolarGame(performance.now(),false);
 polarEnemies=function(){
  return polarWhales.concat(polarWolves,boss&&boss.alive?[boss]:[]);
 };
